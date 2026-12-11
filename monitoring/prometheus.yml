@@ -1,0 +1,8 @@
+global:
+  scrape_interval: 2s
+  scrape_timeout: 1s
+
+scrape_configs:
+  - job_name: previews
+    static_configs:
+      - targets: ["preview-a:8000", "preview-b:8000"]

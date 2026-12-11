@@ -1,0 +1,62 @@
+name: image-preview-service
+x-api: &api
+  image: image-preview-service:local
+  build: .
+  environment:
+    REDIS_URL: redis://redis:6379/0
+    PREVIEW_STRATEGY: ${PREVIEW_STRATEGY:-coalesced}
+    CACHE_NAMESPACE: ${CACHE_NAMESPACE:-default}
+    DEMO_RENDER_DELAY_SECONDS: ${DEMO_RENDER_DELAY_SECONDS:-0}
+  depends_on:
+    redis:
+      condition: service_healthy
+  healthcheck:
+    test:
+      [
+        "CMD",
+        "python",
+        "-c",
+        "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/readyz', timeout=2).close()",
+      ]
+    interval: 5s
+    timeout: 3s
+    retries: 5
+
+services:
+  preview-a:
+    <<: *api
+    ports: ["127.0.0.1:8180:8000"]
+
+  preview-b:
+    <<: *api
+    ports: ["127.0.0.1:8181:8000"]
+
+  redis:
+    image: redis:7.4-alpine
+    command:
+      [
+        "redis-server",
+        "--save",
+        "",
+        "--appendonly",
+        "no",
+        "--maxmemory",
+        "128mb",
+        "--maxmemory-policy",
+        "noeviction",
+      ]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    ports: ["127.0.0.1:9190:9090"]
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+
+volumes:
+  prometheus-data:
